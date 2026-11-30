@@ -22,6 +22,11 @@ All notable changes to this collection are documented here. The format is based 
   nodes keep the bundle (default `/tmp`). With the existing `opensearch_tlstool_local_archive`, the
   role then needs no network access, unless `opensearch_snapshot_enabled` is set.
 
+- **Versions from the package file names** (`opensearch`, `server`, `dash`): when
+  `opensearch_local_archive`, `axon_server_download_path`, `axon_dash_download_path` or
+  `axon_reporting_download_path` is set, the matching version variable defaults to the version
+  in the file name, so an offline install no longer repeats it by hand.
+
 - **CLI: `--cluster-type` flag**: `cli/axonopscli` accepted only Cassandra clusters. Every
   component built its API URL with a hardcoded `cassandra` segment, so the CLI could not target a
   DSE or Kafka cluster no matter what was passed. Added a global `--cluster-type` flag (env var

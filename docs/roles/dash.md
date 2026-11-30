@@ -19,8 +19,8 @@ The `dash` role installs and configures the AxonOps Dashboard (axon-dash), which
 |----------|---------|-------------|
 | `axon_dash_state` | `present` | State of the dashboard: `present` or `absent` |
 | `axon_dash_start_at_boot` | `true` | Enable the dashboard to start at boot |
-| `axon_dash_version` | `""` (latest) | Specific version to install, or empty for latest |
-| `axon_dash_download_path` | _unset_ | Offline install (`has_internet_access: false`): path on the control node to the `axon-dash` `.deb` (Debian) or `.rpm` (RedHat). Requires `axon_dash_version` |
+| `axon_dash_version` | `""` (latest), or the version in the `axon_dash_download_path` file name | Specific version to install, or empty for latest |
+| `axon_dash_download_path` | _unset_ | Offline install (`has_internet_access: false`): path on the control node to the `axon-dash` `.deb` (Debian) or `.rpm` (RedHat). `axon_dash_version` defaults to the version in its file name |
 
 ### Network Configuration
 
@@ -47,9 +47,9 @@ packages manually once Reports v2 is confirmed working.
 | `axon_dash_reporting_enabled` | `true` | Install and run the `axon-reporting` service alongside `axon-dash` |
 | `axon_dash_reporting_url` | `http://127.0.0.1:8081` | `AXON_REPORTING_URL`; where `axon-dash` reaches the reporting service. Required for reporting; written as `axon-dash.reporting_url` |
 | `axon_reporting_state` | `present` | State of the reporting package: `present` or `absent` |
-| `axon_reporting_version` | `""` (latest) | Specific `axon-reporting` version to install, or empty for latest |
+| `axon_reporting_version` | `""` (latest), or the version in the `axon_reporting_download_path` file name | Specific `axon-reporting` version to install, or empty for latest |
 | `axon_reporting_start_at_boot` | `true` | Enable the reporting service to start at boot |
-| `axon_reporting_download_path` | _unset_ | Offline install: path on the control node to the `axon-reporting` `.deb` (Debian) or `.rpm` (RedHat). Requires `axon_reporting_version` |
+| `axon_reporting_download_path` | _unset_ | Offline install: path on the control node to the `axon-reporting` `.deb` (Debian) or `.rpm` (RedHat). `axon_reporting_version` defaults to the version in its file name |
 
 ### Nginx Reverse Proxy Configuration
 

@@ -8,7 +8,7 @@ See [docs/roles/server.md](../../docs/roles/server.md) for full variable referen
 
 ```yaml
 axon_server_state: present   # present or absent
-axon_server_version: latest  # version to install
+axon_server_version: latest  # version to install; taken from the axon_server_download_path file name when set
 axon_server_hum: false       # enable human-readable metrics
 axon_server_org_name: mycompany  # required
 ```

@@ -39,7 +39,7 @@ the reporting service — set `axon_server_reporting_url` in the `server` role (
 axon_dash_reporting_enabled: true                 # install and run axon-reporting (default)
 axon_dash_reporting_url: "http://127.0.0.1:8081"  # AXON_REPORTING_URL; required for reporting
 axon_reporting_state: present
-axon_reporting_version: ""                         # pin a version, e.g. "1.2.3"; empty = latest
+axon_reporting_version: ""                         # pin a version, e.g. "1.2.3"; empty = latest (or the download_path file name)
 axon_reporting_start_at_boot: true
 # axon_reporting_download_path: ""                 # offline install: path to the .deb/.rpm on the control node
 ```

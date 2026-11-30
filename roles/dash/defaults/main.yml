@@ -27,7 +27,10 @@ axonops_redhat_repository: "https://packages.axonops.com/yum"
 # false: install from axon_dash_download_path / axon_reporting_download_path instead of
 # the repository. Hosts that install from an internal mirror keep it true.
 has_internet_access: true
-axon_dash_version: ""
+# Empty installs the latest; taken from the axon_dash_download_path file name when that is set.
+axon_dash_version: >-
+  {{ axon_dash_download_path | default('', true) | basename
+     | regex_search('^axon-dash[_-]([0-9][0-9A-Za-z.~+]*)', '\1') | default([''], true) | first }}
 
 # Reports v2 — the axon-reporting service installs the reporting service and the
 # dependencies axon-dash needs to generate reports. It MUST run on the same host as
@@ -38,7 +41,10 @@ axon_dash_reporting_enabled: true
 axon_dash_reporting_url: "http://127.0.0.1:8081"
 axon_reporting_state: present
 # Pin a specific axon-reporting package version, e.g. "1.2.3". Empty installs latest.
-axon_reporting_version: ""
+# Taken from the axon_reporting_download_path file name when that is set.
+axon_reporting_version: >-
+  {{ axon_reporting_download_path | default('', true) | basename
+     | regex_search('^axon-reporting[_-]([0-9][0-9A-Za-z.~+]*)', '\1') | default([''], true) | first }}
 axon_reporting_start_at_boot: true
 # Offline install: path on the control node to the axon-reporting .deb (Debian) or .rpm
 # (RedHat) to copy and install.

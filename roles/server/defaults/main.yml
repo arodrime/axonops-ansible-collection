@@ -1,7 +1,11 @@
 ---
 axon_server_state: present
 axon_server_hum: false
-axon_server_version: latest
+# Taken from the axon_server_download_path file name when that is set
+# (axon-server_<version>_<arch>*.deb or axon-server-<version>-*.rpm).
+axon_server_version: >-
+  {{ axon_server_download_path | default('', true) | basename
+     | regex_search('^axon-server[_-]([0-9][0-9A-Za-z.~+]*)', '\1') | default(['latest'], true) | first }}
 
 # If you're setting up on-premises AxonOps you will need a License Key
 #axon_server_license_key: xxx
@@ -82,8 +86,8 @@ axon_server_public_repository: present
 axon_server_beta_repository: absent
 
 # Offline installation (has_internet_access: false): the role copies the package
-# from the control node and installs it, without any repository. Requires a pinned
-# axon_server_version.
+# from the control node and installs it, without any repository. axon_server_version
+# is then taken from the package file name.
 # Hosts that install from an internal mirror keep has_internet_access: true.
 has_internet_access: true
 # Path on the control node to the axon-server .deb (Debian) or .rpm (RedHat).

@@ -49,7 +49,7 @@
           - axon_server_download_path is defined
           - axon_server_version is defined
           - axon_server_version not in ['', 'latest']
-        fail_msg: "An offline installation needs axon_server_download_path and a pinned axon_server_version."
+        fail_msg: "An offline installation needs axon_server_download_path, named axon-server_<version>_*.deb or axon-server-<version>-*.rpm, or a pinned axon_server_version."
 
     - name: Set the AxonOps server package file name
       ansible.builtin.set_fact:
