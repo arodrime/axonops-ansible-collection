@@ -15,6 +15,13 @@ All notable changes to this collection are documented here. The format is based 
   written) and `axonops_redhat_repository`, and `axonops_manage_repository: false` skips repository
   management when the host already has the source configured. Defaults are unchanged.
 
+- **OpenSearch from a local archive** (`opensearch`): `opensearch_local_archive` copies a
+  pre-downloaded bundle from the control node instead of downloading it on the nodes, with an
+  optional `opensearch_checksum` (also checked on downloads). `opensearch_tlstool_java_home` sets
+  the Java used by searchguard-tlstool on the control node, and `opensearch_archive_dir` where the
+  nodes keep the bundle (default `/tmp`). With the existing `opensearch_tlstool_local_archive`, the
+  role then needs no network access, unless `opensearch_snapshot_enabled` is set.
+
 - **CLI: `--cluster-type` flag**: `cli/axonopscli` accepted only Cassandra clusters. Every
   component built its API URL with a hardcoded `cassandra` segment, so the CLI could not target a
   DSE or Kafka cluster no matter what was passed. Added a global `--cluster-type` flag (env var

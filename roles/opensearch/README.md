@@ -14,7 +14,7 @@ The `opensearch` role installs and configures OpenSearch on target nodes. It ser
   - RHEL / AlmaLinux / Rocky Linux 8 or 9
   - Ubuntu (all supported releases)
   - Debian (all supported releases)
-- The control node requires Java (JRE) if using `opensearch_tls_mode: generate`, as the certificate generation tool (`searchguard-tlstool`) is executed locally
+- The control node requires Java 11 or later if using `opensearch_tls_mode: generate`, as the certificate generation tool (`searchguard-tlstool`) is executed locally. Without Java on the control node, extract the `jdk/` directory of the OpenSearch bundle there and set `opensearch_tlstool_java_home` to it
 
 ## Role Variables
 
@@ -22,8 +22,11 @@ The `opensearch` role installs and configures OpenSearch on target nodes. It ser
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `opensearch_version` | `3.9.0` | OpenSearch version to install |
+| `opensearch_version` | `3.9.0`, or the version in the `opensearch_local_archive` file name | OpenSearch version to install |
 | `opensearch_download_url` | `https://artifacts.opensearch.org/releases/bundle/opensearch` | Base URL for the OpenSearch tar.gz download |
+| `opensearch_local_archive` | `""` | Absolute path on the control node to a pre-downloaded bundle named as published, `opensearch-<version>-linux-<arch>.tar.gz`. When set, the role copies it to the nodes instead of downloading it (air-gapped nodes) |
+| `opensearch_archive_dir` | `/tmp` | Directory on the nodes where the bundle is downloaded or copied and kept. Use `/var/tmp` where `/tmp` is a tmpfs (Debian 13) |
+| `opensearch_checksum` | `""` | Checksum of the bundle as `<algorithm>:<hex digest>` (e.g. the `sha512:` published next to it), checked on the download or on `opensearch_local_archive`. Empty skips the check |
 | `opensearch_arch` | derived from `ansible_architecture` | Bundle architecture: `x64` on x86_64 hosts, `arm64` on aarch64. Override only to force a specific bundle. |
 | `opensearch_install_root` | `/usr/share/opensearch` | Directory where OpenSearch is extracted |
 | `opensearch_conf_dir` | `{{ opensearch_install_root }}/config` | Configuration directory |
@@ -82,6 +85,7 @@ In `generate` mode, the role downloads and runs the `searchguard-tlstool` on the
 | `opensearch_tlstool_url` | Maven Central `search-guard-tlstool-1.5.tar.gz` | Where the control node downloads `searchguard-tlstool`. Point at an internal mirror for air-gapped control nodes |
 | `opensearch_tlstool_checksum` | `sha256:97efc3cb…` (tlstool 1.5) | Checksum of the archive as `<algorithm>:<hex digest>`; the download is retried and fails on mismatch (e.g. a truncated download). Update it if you change the URL to a different version |
 | `opensearch_tlstool_local_archive` | `""` | Absolute path on the control node to a pre-downloaded tlstool archive (e.g. `~/Downloads/search-guard-tlstool-1.5.tar.gz`). When set, the role uses it instead of downloading; it must still match `opensearch_tlstool_checksum` |
+| `opensearch_tlstool_java_home` | `""` | `JAVA_HOME` used to run `searchguard-tlstool` on the control node. Empty uses `java` from the `PATH` |
 
 #### TLS: `custom` mode
 

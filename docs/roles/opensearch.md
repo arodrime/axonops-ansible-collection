@@ -16,11 +16,14 @@ The `opensearch` role installs and configures OpenSearch on target nodes. It ser
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `opensearch_version` | `3.9.0` | OpenSearch version to install |
+| `opensearch_version` | `3.9.0`, or the version in the `opensearch_local_archive` file name | OpenSearch version to install |
 | `opensearch_arch` | derived from `ansible_architecture` | Bundle architecture: `x64` on x86_64 hosts, `arm64` on aarch64. Override only to force a specific bundle. |
 | `opensearch_cluster_name` | `opensearch` | Cluster name |
 | `opensearch_cluster_type` | `multi-node` | `single-node` or `multi-node` |
 | `opensearch_download_url` | `https://artifacts.opensearch.org/releases/bundle/opensearch` | Base URL for the OpenSearch tar.gz download |
+| `opensearch_local_archive` | `""` | Pre-downloaded bundle on the control node, named `opensearch-<version>-linux-<arch>.tar.gz`; copied to the nodes instead of downloading |
+| `opensearch_archive_dir` | `/tmp` | Directory on the nodes that keeps the bundle; `/var/tmp` where `/tmp` is a tmpfs |
+| `opensearch_checksum` | `""` | `<algorithm>:<hex digest>` of the bundle, checked on the download or the local archive; empty skips the check |
 | `opensearch_install_root` | `/usr/share/opensearch` | Installation directory |
 | `opensearch_conf_dir` | `{{ opensearch_install_root }}/config` | Configuration directory |
 | `opensearch_user` | `opensearch` | System user |
@@ -109,6 +112,7 @@ the distribution defaults. No directory is created in that case.
 | `opensearch_tlstool_url` | Maven Central `search-guard-tlstool-1.5.tar.gz` | Download URL for `searchguard-tlstool` (override for an internal mirror) |
 | `opensearch_tlstool_checksum` | `sha256:97efc3cb…` | Checksum of the tlstool archive; truncated downloads fail and are retried |
 | `opensearch_tlstool_local_archive` | `""` | Pre-downloaded tlstool archive on the control node; skips the download, still checksum-verified |
+| `opensearch_tlstool_java_home` | `""` | `JAVA_HOME` for tlstool on the control node (Java 11+); empty uses `java` from the `PATH` |
 
 ### TLS Custom Mode (`opensearch_tls_mode: custom`)
 

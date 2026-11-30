@@ -2,12 +2,66 @@
 - name: Detect installed OpenSearch version and refuse unsafe states
   ansible.builtin.import_tasks: upgrade_check.yml
 
+- name: Check the OpenSearch checksum format
+  ansible.builtin.assert:
+    that:
+      - opensearch_checksum | default('', true) | length == 0
+        or opensearch_checksum is match('^(md5|sha1|sha224|sha256|sha384|sha512):[0-9a-fA-F]+$')
+    fail_msg: "opensearch_checksum must be '<algorithm>:<hex digest>', e.g. sha512:..."
+    quiet: true
+
 - name: Download OpenSearch {{ opensearch_version }}
+  when: opensearch_local_archive | default('', true) | length == 0
   ansible.builtin.get_url:
     url: "{{ opensearch_download_url }}/{{ opensearch_version }}/opensearch-{{ opensearch_version }}-linux-{{ opensearch_arch }}.tar.gz"
-    dest: "/tmp/opensearch-{{ opensearch_version }}-linux-{{ opensearch_arch }}.tar.gz"
+    dest: "{{ opensearch_archive_dir }}/opensearch-{{ opensearch_version }}-linux-{{ opensearch_arch }}.tar.gz"
+    checksum: "{{ opensearch_checksum | default(omit, true) }}"
     mode: "0644"
   register: _opensearch_download
+
+- name: Check the pre-downloaded OpenSearch archive name
+  when: opensearch_local_archive | default('', true) | length > 0
+  ansible.builtin.assert:
+    that:
+      - opensearch_local_archive | basename == 'opensearch-' ~ opensearch_version ~ '-linux-' ~ opensearch_arch ~ '.tar.gz'
+    fail_msg: >-
+      opensearch_local_archive must be named
+      opensearch-{{ opensearch_version }}-linux-{{ opensearch_arch }}.tar.gz to match
+      opensearch_version and this host's architecture, not
+      {{ opensearch_local_archive | basename }}.
+    quiet: true
+
+- name: Checksum pre-downloaded OpenSearch archive
+  when:
+    - opensearch_local_archive | default('', true) | length > 0
+    - opensearch_checksum | default('', true) | length > 0
+  ansible.builtin.stat:
+    path: "{{ opensearch_local_archive }}"
+    checksum_algorithm: "{{ opensearch_checksum.split(':', 1)[0] | lower }}"
+  register: _opensearch_local
+  delegate_to: localhost
+  run_once: true
+  become: false
+
+- name: Verify pre-downloaded OpenSearch archive
+  when:
+    - opensearch_local_archive | default('', true) | length > 0
+    - opensearch_checksum | default('', true) | length > 0
+  ansible.builtin.assert:
+    that:
+      - _opensearch_local.stat.checksum | default('') | lower == opensearch_checksum.split(':', 1)[1] | lower
+    fail_msg: >-
+      {{ opensearch_local_archive }} does not match opensearch_checksum
+      ({{ opensearch_checksum }}); the archive is truncated or a different version
+    quiet: true
+
+- name: Copy pre-downloaded OpenSearch {{ opensearch_version }}
+  when: opensearch_local_archive | default('', true) | length > 0
+  ansible.builtin.copy:
+    src: "{{ opensearch_local_archive }}"
+    dest: "{{ opensearch_archive_dir }}/opensearch-{{ opensearch_version }}-linux-{{ opensearch_arch }}.tar.gz"
+    mode: "0644"
+  register: _opensearch_copy
 
 - name: Upgrade existing install when the version changed
   ansible.builtin.import_tasks: upgrade.yml
@@ -19,7 +73,7 @@
     shell: /bin/false
     create_home: true
     home: "{{ opensearch_install_root }}"
-  when: _opensearch_download.changed or opensearch_iac_enable
+  when: _opensearch_download is changed or _opensearch_copy is changed or opensearch_iac_enable
 
 - name: Create OpenSearch home directory
   ansible.builtin.file:
@@ -28,18 +82,18 @@
     owner: "{{ opensearch_user }}"
     group: "{{ opensearch_group }}"
     mode: "0755"
-  when: _opensearch_download.changed or opensearch_iac_enable
+  when: _opensearch_download is changed or _opensearch_copy is changed or opensearch_iac_enable
 
 - name: Extract OpenSearch archive
   ansible.builtin.unarchive:
-    src: "/tmp/opensearch-{{ opensearch_version }}-linux-{{ opensearch_arch }}.tar.gz"
+    src: "{{ opensearch_archive_dir }}/opensearch-{{ opensearch_version }}-linux-{{ opensearch_arch }}.tar.gz"
     dest: "{{ opensearch_install_root }}"
     remote_src: true
     extra_opts: ["--strip-components=1"]
     owner: "{{ opensearch_user }}"
     group: "{{ opensearch_group }}"
     creates: "{{ opensearch_conf_dir }}"
-  when: _opensearch_download.changed or opensearch_iac_enable
+  when: _opensearch_download is changed or _opensearch_copy is changed or opensearch_iac_enable
 
 - name: Deploy OpenSearch configuration
   ansible.builtin.template:

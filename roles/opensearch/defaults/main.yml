@@ -5,8 +5,21 @@
 
 # --- Version and Installation -----------------------------------------------
 
-opensearch_version: "3.9.0"
+# Taken from the opensearch_local_archive file name when that is set.
+opensearch_version: >-
+  {{ opensearch_local_archive | default('', true) | basename
+     | regex_search('^opensearch-([0-9][0-9.]*)-linux-', '\1') | default(['3.9.0'], true) | first }}
 opensearch_download_url: "https://artifacts.opensearch.org/releases/bundle/opensearch"
+# Absolute path on the control node to a pre-downloaded OpenSearch bundle, named
+# as published: opensearch-<version>-linux-<arch>.tar.gz. When set, the role copies
+# it to the nodes instead of downloading it. Use for air-gapped nodes.
+opensearch_local_archive: ""
+# Optional '<algorithm>:<hex digest>' of the bundle (e.g. sha512:...), checked on
+# the download or on opensearch_local_archive. Empty skips the check.
+opensearch_checksum: ""
+# Directory on the nodes where the bundle is downloaded or copied and kept. /tmp is
+# a RAM-backed tmpfs on some systems (Debian 13): use /var/tmp there.
+opensearch_archive_dir: /tmp
 
 # Architecture of the OpenSearch bundle to download. Derived from the host's
 # ansible_architecture; override only to force a specific bundle.
@@ -76,6 +89,10 @@ opensearch_tlstool_checksum: sha256:97efc3cbc560a99e59bfdab3d896749a124d1945ce9c
 # against opensearch_tlstool_checksum). Use for air-gapped control nodes or
 # when Python downloads from Maven Central are unreliable.
 opensearch_tlstool_local_archive: ""
+# searchguard-tlstool runs on the control node and needs Java 11 or later there.
+# Empty uses java from the PATH; otherwise the JAVA_HOME to use, e.g. the jdk/
+# directory of the OpenSearch bundle extracted on the control node.
+opensearch_tlstool_java_home: ""
 # Certificate validity (days)
 opensearch_cert_valid_days: 730
 # Domain name used in certificate DNs

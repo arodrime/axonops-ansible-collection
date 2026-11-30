@@ -177,6 +177,7 @@
             /tmp/opensearch-nodecerts/tools/sgtlstool.sh
             -c /tmp/opensearch-nodecerts/config/tlsconfig.yml
             -ca -crt -t /tmp/opensearch-nodecerts/config/
+          environment: "{{ {'JAVA_HOME': opensearch_tlstool_java_home} if opensearch_tlstool_java_home | default('', true) | length > 0 else {} }}"
           delegate_to: localhost
           run_once: true
           become: false
