@@ -3,7 +3,8 @@
   ansible.builtin.template:
     src: axon-server.yml.j2
     dest: /etc/axonops/axon-server.yml
-    owner: axonops
+    # as the packages set it: their postinst runs chown -R root:axonops /etc/axonops
+    owner: root
     group: axonops
     mode: "0644"
   notify: restart axon-server

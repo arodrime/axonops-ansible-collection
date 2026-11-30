@@ -60,6 +60,11 @@ All notable changes to this collection are documented here. The format is based 
   The `dash` role also pins `axon_dash_version` with `=` on Debian, reads `has_internet_access`
   as a boolean, and copies the offline packages as `root` instead of `ansible_user`.
 
+- **`axon-server.yml` rewritten on every second run** (`server`): the role set it to
+  `axonops:axonops`, and the `axon-dash` and `axon-reporting` packages reset `/etc/axonops` to
+  `root:axonops` when installed on the same host, so the next run changed it back and restarted
+  axon-server. The role now uses `root:axonops`, as the packages do.
+
 - **`agent` role added the agent twice on method switch** (ASB-4712): the
   `Add AxonOps agent config to cassandra-env.sh` task appended `axon_agent_cassandra_config`
   with no `regexp`, so switching an existing install from the old raw `-javaagent` line to
