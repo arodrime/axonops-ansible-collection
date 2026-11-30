@@ -15,11 +15,11 @@
     state: "{{ axon_reporting_state }}"
   notify:
     - Restart axon-reporting
-  when: has_internet_access
+  when: has_internet_access | bool
 
 # Offline installation
 - name: Offline installation of axon-reporting
-  when: not has_internet_access and axon_reporting_download_path is defined
+  when: not has_internet_access | bool and axon_reporting_download_path is defined
   block:
     - name: Set RPM architecture variable
       ansible.builtin.set_fact:
@@ -36,8 +36,8 @@
         src: "{{ axon_reporting_download_path }}"
         dest: "{{ _axon_reporting_pkg_file }}"
         mode: "0644"
-        owner: "{{ ansible_user | default('root') }}"
-        group: "{{ ansible_user | default('root') }}"
+        owner: root
+        group: root
 
     - name: Install AxonOps reporting offline (rpm)
       ansible.builtin.package:

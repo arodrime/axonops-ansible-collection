@@ -57,7 +57,8 @@ All notable changes to this collection are documented here. The format is based 
   The `server` role now honours `has_internet_access` too, with the same offline path
   (`axon_server_download_path`); an inventory that sets it to `false` for every host must give
   the server package path as well.
-  The `dash` role also pins `axon_dash_version` with `=` on Debian.
+  The `dash` role also pins `axon_dash_version` with `=` on Debian, reads `has_internet_access`
+  as a boolean, and copies the offline packages as `root` instead of `ansible_user`.
 
 - **`agent` role added the agent twice on method switch** (ASB-4712): the
   `Add AxonOps agent config to cassandra-env.sh` task appended `axon_agent_cassandra_config`

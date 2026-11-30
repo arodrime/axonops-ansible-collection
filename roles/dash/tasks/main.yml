@@ -39,11 +39,11 @@
     state: "{{ axon_dash_state }}"
   notify:
     - restart axon-dash
-  when: has_internet_access
+  when: has_internet_access | bool
 
 # Offline installation
 - name: Offline installation
-  when: not has_internet_access and axon_dash_download_path is defined
+  when: not has_internet_access | bool and axon_dash_download_path is defined
   block:
     - name: Set RPM architecture variable
       ansible.builtin.set_fact:
@@ -60,8 +60,8 @@
         src: "{{ axon_dash_download_path }}"
         dest: "{{ _axon_dash_pkg_file }}"
         mode: "0644"
-        owner: "{{ ansible_user | default('root') }}"
-        group: "{{ ansible_user | default('root') }}"
+        owner: root
+        group: root
 
     - name: Install AxonOps Dashboard offline (rpm)
       ansible.builtin.package:
