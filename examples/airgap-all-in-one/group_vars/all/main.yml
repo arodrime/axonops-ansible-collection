@@ -1,0 +1,45 @@
+---
+# Air-gapped all-in-one: every package comes from files/ on the control node.
+# The versions are taken from the file names: nothing to set by hand.
+
+# --- Package files on the control node (see files/README.md) -----------------
+airgap_files_dir: "{{ playbook_dir }}/files"
+
+opensearch_local_archive: "{{ query('ansible.builtin.fileglob', airgap_files_dir ~ '/opensearch-*-linux-*.tar.gz') | first | default('') }}"
+# Checked against the .sha512 file published next to the bundle.
+opensearch_checksum: "sha512:{{ lookup('ansible.builtin.file', opensearch_local_archive ~ '.sha512').split() | first }}"
+opensearch_tlstool_local_archive: "{{ query('ansible.builtin.fileglob', airgap_files_dir ~ '/search-guard-tlstool-*.tar.gz') | first | default('') }}"
+axon_server_download_path: "{{ query('ansible.builtin.fileglob', airgap_files_dir ~ '/axon-server_*.deb') | first | default('') }}"
+axon_dash_download_path: "{{ query('ansible.builtin.fileglob', airgap_files_dir ~ '/axon-dash_*.deb') | first | default('') }}"
+axon_reporting_download_path: "{{ query('ansible.builtin.fileglob', airgap_files_dir ~ '/axon-reporting_*.deb') | first | default('') }}"
+
+# Install the packages from the files above, without any repository.
+has_internet_access: false
+
+# --- OpenSearch: single node on loopback --------------------------------------
+opensearch_cluster_name: axonops
+opensearch_cluster_type: single-node
+opensearch_network_host: 127.0.0.1
+opensearch_populate_etc_hosts: false
+opensearch_domain_name: example.com
+# Raise for production: half of the RAM left to OpenSearch, 31g at most.
+opensearch_heap_size: 1g
+# Keep the 1 GB bundle on disk: /tmp is in RAM on Debian 13.
+opensearch_archive_dir: /var/tmp
+opensearch_admin_password: "{{ vault_opensearch_admin_password }}"
+# The TLS certificates are generated on the control node by searchguard-tlstool,
+# which needs Java 11 or later there. Without Java on the control node, see README.md.
+# opensearch_tlstool_java_home: "{{ airgap_files_dir }}/jdk"
+
+# --- axon-server -------------------------------------------------------------
+axon_server_org_name: example
+axon_server_license_key: "{{ vault_axon_server_license_key }}"
+axon_server_searchdb_hosts:
+  - https://127.0.0.1:9200
+axon_server_searchdb_username: admin
+axon_server_searchdb_password: "{{ vault_opensearch_admin_password }}"
+# OpenSearch uses self-signed certificates (opensearch_tls_mode: generate).
+axon_server_searchdb_tls_skip_verify: true
+
+# --- axon-dash (port 3000) and axon-reporting --------------------------------
+axon_dash_listen_address: 0.0.0.0

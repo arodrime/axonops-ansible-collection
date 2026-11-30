@@ -27,6 +27,9 @@ All notable changes to this collection are documented here. The format is based 
   `axon_reporting_download_path` is set, the matching version variable defaults to the version
   in the file name, so an offline install no longer repeats it by hand.
 
+- **Air-gapped all-in-one example** (`examples/airgap-all-in-one`): OpenSearch, axon-server,
+  axon-dash and axon-reporting on one Debian host, every package copied from the control node.
+
 - **CLI: `--cluster-type` flag**: `cli/axonopscli` accepted only Cassandra clusters. Every
   component built its API URL with a hardcoded `cassandra` segment, so the CLI could not target a
   DSE or Kafka cluster no matter what was passed. Added a global `--cluster-type` flag (env var

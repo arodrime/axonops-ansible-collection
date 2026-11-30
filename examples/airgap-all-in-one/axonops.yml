@@ -1,0 +1,60 @@
+---
+# Air-gapped all-in-one: OpenSearch, axon-server, axon-dash and axon-reporting on
+# one Debian host, every package copied from files/ on the control node.
+#   ansible-playbook -i hosts.yml axonops.yml --ask-vault-pass --check --diff
+#   ansible-playbook -i hosts.yml axonops.yml --ask-vault-pass
+- name: Install AxonOps from local files
+  hosts: axonops
+  become: true
+
+  pre_tasks:
+    - name: Check that files/ holds exactly one file of each kind
+      ansible.builtin.assert:
+        that:
+          - query('ansible.builtin.fileglob', airgap_files_dir ~ '/' ~ item) | length == 1
+        fail_msg: >-
+          {{ airgap_files_dir }} must hold exactly one {{ item }} file, found
+          {{ query('ansible.builtin.fileglob', airgap_files_dir ~ '/' ~ item) | map('basename') | list }}.
+          See files/README.md.
+        quiet: true
+      tags: always
+      loop:
+        - opensearch-*-linux-*.tar.gz
+        - opensearch-*-linux-*.tar.gz.sha512
+        - search-guard-tlstool-*.tar.gz
+        - axon-server_*.deb
+        - axon-dash_*.deb
+        - axon-reporting_*.deb
+
+    # Debian packages the AxonOps packages depend on and the host may not have
+    # (libfuse2t64 for axon-dash). Installed only when the package is missing.
+    - name: Gather installed packages
+      ansible.builtin.package_facts:
+      tags: always
+
+    - name: Copy missing dependency packages
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: /var/tmp/
+        mode: "0644"
+      loop: "{{ query('ansible.builtin.fileglob', airgap_files_dir ~ '/deps/*.deb') }}"
+      when: (item | basename).split('_') | first not in ansible_facts.packages
+      tags: always
+
+    - name: Install missing dependency packages
+      ansible.builtin.apt:
+        deb: "/var/tmp/{{ item | basename }}"
+        state: present
+      loop: "{{ query('ansible.builtin.fileglob', airgap_files_dir ~ '/deps/*.deb') }}"
+      when: (item | basename).split('_') | first not in ansible_facts.packages
+      # a check run copies nothing, so the file is missing on a new host
+      ignore_errors: "{{ ansible_check_mode }}"
+      tags: always
+
+  roles:
+    - role: axonops.axonops.opensearch
+      tags: opensearch
+    - role: axonops.axonops.server
+      tags: server
+    - role: axonops.axonops.dash
+      tags: dash
