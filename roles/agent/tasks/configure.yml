@@ -57,6 +57,19 @@
 
 - name: Add AxonOps agent config to cassandra-env.sh
   when: axon_agent_cassandra_config_directory is defined and axon_agent_cassandra_config_directory != ""
+  vars:
+    # Live AxonOps line: not indented, not a comment. (?a): same \s for Jinja (text) and lineinfile (bytes).
+    _axon_agent_live_re: '(?a)^([^\s#].*)?(-javaagent:/usr/share/axonops/|\. /usr/share/axonops/axonops-jvm\.options)'
+    _axon_agent_indented_re: '(?a)^\s+([^\s#].*)?(-javaagent:/usr/share/axonops/|\. /usr/share/axonops/axonops-jvm\.options)'
+    # Agent block rendered by the cassandra role.
+    _axon_agent_role_block_re: '(?a)^\s*if \[ -f /usr/share/axonops/axonops-jvm\.options \]'
+    _axon_agent_cass_env_lines: "{{ (_cass_env_content.content | b64decode).split('\n') }}"
+    _axon_agent_role_block: "{{ _axon_agent_cass_env_lines | select('search', _axon_agent_role_block_re) | list | length > 0 }}"
+    _axon_agent_live_lines: >-
+      {{ _axon_agent_cass_env_lines | select('search', _axon_agent_live_re) | reject('search', _axon_agent_role_block_re) | list }}
+    _axon_agent_indented_lines: "{{ _axon_agent_cass_env_lines | select('search', _axon_agent_indented_re) | list }}"
+    _axon_agent_edit: "{{ not (_axon_agent_role_block | bool) and _axon_agent_indented_lines | length == 0 }}"
+    _axon_agent_cass_line: "{{ axon_agent_cassandra_config | regex_replace('\n\\Z', '') }}"
   block:
     - name: Check the cassandra-env.sh can be found
       ansible.builtin.stat:
@@ -68,15 +81,59 @@
         msg: "{{ axon_agent_cassandra_config_directory }}/cassandra-env.sh not found"
       when: not _cass_env.stat.exists
 
+    - name: Read cassandra-env.sh
+      ansible.builtin.slurp:
+        src: "{{ axon_agent_cassandra_config_directory }}/cassandra-env.sh"
+      register: _cass_env_content
+
+    # Checked alone first, so the cleanup below never runs for a line that cannot be added.
+    - name: Parse axon_agent_cassandra_config with sh
+      ansible.builtin.command:
+        cmd: sh -n
+        stdin: "{{ _axon_agent_cass_line }}"
+      register: _axon_agent_cass_line_sh
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      when: _axon_agent_edit | bool
+
+    - name: Check axon_agent_cassandra_config is one line that sh can parse
+      ansible.builtin.assert:
+        that:
+          - _axon_agent_cass_line | length > 0
+          - "'\n' not in _axon_agent_cass_line"
+          - _axon_agent_cass_line_sh.rc | default(0) == 0
+        fail_msg: >-
+          axon_agent_cassandra_config must be one line that sh can parse; got
+          {{ axon_agent_cassandra_config | to_json }} {{ _axon_agent_cass_line_sh.stderr | default('') }}
+
+    - name: Skip cassandra-env.sh that already loads the agent from a block or an indented line
+      ansible.builtin.debug:
+        msg: >-
+          {{ axon_agent_cassandra_config_directory }}/cassandra-env.sh loads the AxonOps agent from
+          {% if _axon_agent_role_block | bool %}the cassandra role's block{% else %}indented line(s)
+          {{ _axon_agent_indented_lines | to_json }}{% endif %}: left unchanged, axon_agent_cassandra_config not applied.
+          {% if _axon_agent_live_lines | length > 0 %}Remove the top-level line(s) that load it again:
+          {{ _axon_agent_live_lines | to_json }}{% endif %}
+      when: not (_axon_agent_edit | bool)
+
+    # Older role versions appended lines; lineinfile below only replaces the last one.
+    - name: Remove duplicate AxonOps agent lines from cassandra-env.sh
+      ansible.builtin.lineinfile:
+        path: "{{ axon_agent_cassandra_config_directory }}/cassandra-env.sh"
+        regexp: "{{ _axon_agent_live_re }}"
+        state: absent
+        validate: sh -n %s
+      when: _axon_agent_edit | bool and _axon_agent_live_lines | length > 1
+
     - name: Add AxonOps agent config to cassandra-env.sh
       ansible.builtin.lineinfile:
         path: "{{ axon_agent_cassandra_config_directory }}/cassandra-env.sh"
-        line: "{{ axon_agent_cassandra_config }}"
-        # Match any existing AxonOps agent line (old raw -javaagent or new
-        # axonops-jvm.options) so switching methods replaces it rather than
-        # appending a second line and loading the agent twice.
-        regexp: '(-javaagent:/usr/share/axonops/|\. /usr/share/axonops/axonops-jvm\.options)'
+        line: "{{ _axon_agent_cass_line }}"
+        regexp: "{{ _axon_agent_live_re }}"
         insertafter: EOF
+        validate: sh -n %s  # bin/cassandra sources it with sh
+      when: _axon_agent_edit | bool
 
 - name: Add AxonOps agent config to kafka-server-start.sh
   when: axon_agent_kafka_config_directory is defined and axon_agent_kafka_config_directory != ""

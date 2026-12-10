@@ -50,9 +50,89 @@
           fi
 
           JVM_OPTS="$JVM_OPTS $JVM_EXTRA_OPTS"
+          # Duplicate left by older role versions: removed too.
+          JVM_OPTS="$JVM_OPTS -javaagent:/usr/share/axonops/axon-cassandra4.1-agent.jar=/etc/axonops/axon-agent.yml"
           # Pre-existing OLD-method AxonOps line (ASB-4712): switching to the
           # options-file method must replace this, not append a second line.
           JVM_OPTS="$JVM_OPTS -javaagent:/usr/share/axonops/axon-cassandra5.0-agent-jdk17.jar=/etc/axonops/axon-agent.yml"
+          # old: JVM_OPTS="$JVM_OPTS -javaagent:/usr/share/axonops/axon-cassandra4.0-agent.jar=/etc/axonops/axon-agent.yml"
+    - name: Fake second cassandra conf (one live old line, then a commented one)
+      ansible.builtin.file:
+        path: /opt/cassandra-b/conf
+        state: directory
+        mode: "0755"
+    - name: Fake cassandra-env with a commented AxonOps line after the live one
+      ansible.builtin.copy:
+        dest: /opt/cassandra-b/conf/cassandra-env.sh
+        mode: "0644"
+        content: |
+          JVM_OPTS="$JVM_OPTS $JVM_EXTRA_OPTS"
+          JVM_OPTS="$JVM_OPTS -javaagent:/usr/share/axonops/axon-cassandra4.1-agent.jar=/etc/axonops/axon-agent.yml"
+          # old: JVM_OPTS="$JVM_OPTS -javaagent:/usr/share/axonops/axon-cassandra4.1-agent.jar=/etc/axonops/axon-agent.yml"
+    - name: Fake cassandra conf rendered by the cassandra role (must be left alone)
+      ansible.builtin.file:
+        path: /opt/cassandra-c/conf
+        state: directory
+        mode: "0755"
+    - name: Fake cassandra-env with the cassandra role's agent block
+      ansible.builtin.copy:
+        dest: /opt/cassandra-c/conf/cassandra-env.sh
+        mode: "0644"
+        content: |
+          JVM_OPTS="$JVM_OPTS $JVM_EXTRA_OPTS"
+          if [ -f /usr/share/axonops/axonops-jvm.options ]; then
+              . /usr/share/axonops/axonops-jvm.options
+          else
+              JVM_OPTS="$JVM_OPTS -javaagent:/usr/share/axonops/axon-cassandra5.0-agent-jdk17.jar=/etc/axonops/axon-agent.yml"
+          fi
+    - name: Fake cassandra conf whose cassandra-env.sh is a symlink
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [/opt/cassandra-f/conf, /opt/cassandra-f/real]
+    - name: Fake symlink target, mode 0640, with one old agent line
+      ansible.builtin.copy:
+        dest: /opt/cassandra-f/real/cassandra-env.sh
+        mode: "0640"
+        content: |
+          JVM_OPTS="$JVM_OPTS $JVM_EXTRA_OPTS"
+          JVM_OPTS="$JVM_OPTS -javaagent:/usr/share/axonops/axon-cassandra4.1-agent.jar=/etc/axonops/axon-agent.yml"
+    - name: Fake cassandra-env.sh symlink
+      ansible.builtin.file:
+        src: /opt/cassandra-f/real/cassandra-env.sh
+        dest: /opt/cassandra-f/conf/cassandra-env.sh
+        state: link
+    - name: Fake cassandra conf with AxonOps lines in both branches of an if/else
+      ansible.builtin.file:
+        path: /opt/cassandra-e/conf
+        state: directory
+        mode: "0755"
+    - name: Fake hand-written cassandra-env that removing both lines would break
+      ansible.builtin.copy:
+        dest: /opt/cassandra-e/conf/cassandra-env.sh
+        mode: "0644"
+        content: |
+          JVM_OPTS="$JVM_OPTS $JVM_EXTRA_OPTS"
+          if [ "$AXONOPS_NEW" = "yes" ]; then
+          . /usr/share/axonops/axonops-jvm.options
+          else
+          JVM_OPTS="$JVM_OPTS -javaagent:/usr/share/axonops/axon-cassandra5.0-agent-jdk17.jar=/etc/axonops/axon-agent.yml"
+          fi
+    - name: Fake cassandra conf loading the agent from an indented line (must be left alone)
+      ansible.builtin.file:
+        path: /opt/cassandra-d/conf
+        state: directory
+        mode: "0755"
+    - name: Fake hand-written cassandra-env with the agent line inside an if block
+      ansible.builtin.copy:
+        dest: /opt/cassandra-d/conf/cassandra-env.sh
+        mode: "0644"
+        content: |
+          JVM_OPTS="$JVM_OPTS $JVM_EXTRA_OPTS"
+          if [ "$AXONOPS_ENABLED" = "yes" ]; then
+              JVM_OPTS="$JVM_OPTS -javaagent:/usr/share/axonops/axon-cassandra5.0-agent-jdk17.jar=/etc/axonops/axon-agent.yml"
+          fi
   roles:
     - role: agent
       vars:
@@ -67,13 +147,108 @@
       register: _cass_env_out
       changed_when: false
 
-    - name: Assert exactly one AxonOps agent line and it is the options file (ASB-4712)
+    - name: Assert exactly one live AxonOps agent line and it is the options file (ASB-4712)
       ansible.builtin.assert:
         that:
-          - _cass_env_out.stdout_lines | select('search', 'axonops') | list | length == 1
+          - _cass_env_out.stdout_lines | select('match', '[^#]*axonops') | list | length == 1
           - "'. /usr/share/axonops/axonops-jvm.options' in _cass_env_out.stdout_lines"
-        fail_msg: >-
-          Expected a single AxonOps line sourcing axonops-jvm.options; got:
-          {{ _cass_env_out.stdout_lines | select('search', 'axonops') | list }}
+          - _cass_env_out.stdout_lines | select('match', '# old:.*axon-cassandra4.0-agent') | list | length == 1
+        fail_msg: "{{ _cass_env_out.stdout_lines | select('search', 'axonops') | list }}"
+
+    - name: Run the agent configuration on the fixtures b, c, d and f
+      ansible.builtin.include_role:
+        name: agent
+        tasks_from: configure
+      vars:
+        axon_java_agent: "axon-cassandra5.0-agent-jdk17"
+        axon_agent_cassandra_config_directory: "{{ item }}"
+        axon_agent_cassandra_config: '. /usr/share/axonops/axonops-jvm.options'
+      loop:
+        - /opt/cassandra-b/conf
+        - /opt/cassandra-c/conf
+        - /opt/cassandra-d/conf
+        - /opt/cassandra-f/conf
+
+    - name: Read back the second, third and fourth fixtures
+      ansible.builtin.slurp:
+        src: "/opt/cassandra-{{ item }}/conf/cassandra-env.sh"
+      register: _cass_env_bc
+      loop: [b, c, d]
+
+    - name: Assert the live line was replaced and the comment kept
+      ansible.builtin.assert:
+        that:
+          - _b | length == 3
+          - _b[1] == '. /usr/share/axonops/axonops-jvm.options'
+          - _b[2] is match('# old:.*axon-cassandra4.1-agent')
+      vars:
+        _b: "{{ (_cass_env_bc.results[0].content | b64decode).splitlines() }}"
+
+    - name: Assert the cassandra role's agent block was left alone
+      ansible.builtin.assert:
+        that:
+          - (_cass_env_bc.results[1].content | b64decode).splitlines() | length == 6
+
+    - name: Assert the hand-written indented agent line was left alone
+      ansible.builtin.assert:
+        that:
+          - _d | length == 4
+          - _d[2] is match('\\s+JVM_OPTS=.*-javaagent:/usr/share/axonops/axon-cassandra5.0-agent-jdk17.jar')
+          - _d[3] == 'fi'
+      vars:
+        _d: "{{ (_cass_env_bc.results[2].content | b64decode).splitlines() }}"
+
+    - name: Run the agent configuration on the if/else fixture
+      block:
+        - name: Include the configuration on /opt/cassandra-e
+          ansible.builtin.include_role:
+            name: agent
+            tasks_from: configure
+          vars:
+            axon_java_agent: "axon-cassandra5.0-agent-jdk17"
+            axon_agent_cassandra_config_directory: /opt/cassandra-e/conf
+            axon_agent_cassandra_config: '. /usr/share/axonops/axonops-jvm.options'
+
+        - name: Fail if the if/else fixture was accepted
+          ansible.builtin.fail:
+            msg: "The role rewrote /opt/cassandra-e/conf/cassandra-env.sh into a file sh cannot parse"
+      rescue:
+        - name: Record the failure message
+          ansible.builtin.set_fact:
+            _cass_env_e_msg: "{{ ansible_failed_result.msg | default('') }}"
+
+    - name: Read back the if/else fixture
+      ansible.builtin.slurp:
+        src: /opt/cassandra-e/conf/cassandra-env.sh
+      register: _cass_env_e
+
+    - name: Assert the role stopped and left the if/else fixture unchanged
+      ansible.builtin.assert:
+        that:
+          - "'failed to validate' in _cass_env_e_msg"
+          - _e | length == 6
+          - _e[2] == '. /usr/share/axonops/axonops-jvm.options'
+          - _e[4] is match('JVM_OPTS=.*-javaagent:/usr/share/axonops/')
+      vars:
+        _e: "{{ (_cass_env_e.content | b64decode).splitlines() }}"
+
+    - name: Stat the symlink fixture and its target
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: _cass_env_f
+      loop: [/opt/cassandra-f/conf/cassandra-env.sh, /opt/cassandra-f/real/cassandra-env.sh]
+
+    - name: Read back the symlink target
+      ansible.builtin.slurp:
+        src: /opt/cassandra-f/real/cassandra-env.sh
+      register: _cass_env_f_content
+
+    - name: Assert the symlink was kept and its target updated with its mode
+      ansible.builtin.assert:
+        that:
+          - _cass_env_f.results[0].stat.islnk
+          - _cass_env_f.results[1].stat.mode == '0640'
+          - (_cass_env_f_content.content | b64decode).splitlines()
+            == ['JVM_OPTS="$JVM_OPTS $JVM_EXTRA_OPTS"', '. /usr/share/axonops/axonops-jvm.options']
 
 # code: language=ansible
